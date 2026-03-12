@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Management Songkok Restika</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-firestore-compat.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.25);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --primary-color: #2c3e50;
+            --accent-color: #27ae60;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+
+        body {
+            background: linear-gradient(135deg, #e0eafc, #cfdef3);
+            min-height: 100vh;
+            padding: 15px;
+            color: var(--primary-color);
+            padding-bottom: 120px;
+        }
+
+        .container { max-width: 900px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 25px; }
+
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.1);
+            margin-bottom: 20px;
+        }
+
+        h2 { margin-bottom: 15px; font-size: 1.1rem; border-bottom: 2px solid var(--glass-border); padding-bottom: 5px; }
+
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .product-item {
+            background: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(5px);
+            border-radius: 15px;
+            padding: 10px;
+            text-align: center;
+            border: 1px solid var(--glass-border);
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .product-item:active { transform: scale(0.95); }
+        .product-item img { width: 100%; height: 110px; object-fit: cover; border-radius: 10px; margin-bottom: 8px; background: rgba(255,255,255,0.3); }
+        .product-item h4 { font-size: 0.85rem; font-weight: 600; }
+        .product-item p { font-size: 0.85rem; font-weight: 600; color: #2980b9; }
+
+        .floating-cart {
+            position: fixed;
+            bottom: 75px;
+            left: 15px;
+            right: 15px;
+            background: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            z-index: 99;
+            transition: 0.3s;
+        }
+
+        .cart-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .cart-details { max-height: 0; overflow-y: auto; transition: max-height 0.3s ease-out; }
+        .cart-details.open { max-height: 250px; margin-top: 15px; border-top: 1px solid var(--glass-border); padding-top: 10px; }
+
+        .cart-row { display: flex; justify-content: space-between; font-size: 0.8rem; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.2); }
+        .btn-bayar { background: var(--accent-color); color: white; border: none; padding: 12px; border-radius: 12px; font-weight: 600; width: 100%; margin-top: 10px; cursor: pointer; }
+
+        .grid-inputs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 15px; }
+        input { 
+            width: 100%; padding: 12px; border-radius: 12px; 
+            border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.5); outline: none; 
+        }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin-top: 10px; }
+        th, td { padding: 10px; border-bottom: 1px solid var(--glass-border); text-align: left; }
+        th { background: rgba(255,255,255,0.3); }
+
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px); display: flex; justify-content: space-around; padding: 12px 0;
+            box-shadow: 0 -2px 15px rgba(0,0,0,0.05); z-index: 100;
+        }
+        .nav-tab { font-size: 0.7rem; text-align: center; color: #7f8c8d; cursor: pointer; flex: 1; }
+        .nav-tab.active { color: var(--primary-color); font-weight: 600; }
+        
+        .page { display: none; }
+        .page.active { display: block; }
+
+        .btn-edit { background: #f39c12; color: white; padding: 5px 10px; border-radius: 8px; font-size: 10px; border: none; cursor: pointer; }
+        .btn-del { background: #e74c3c; color: white; padding: 5px 10px; border-radius: 8px; font-size: 10px; border: none; margin-left: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Restika Songkok</h1>
+        <p style="font-size: 0.8rem; opacity: 0.8;">Songkoknya Orang Makassarka</p>
+    </header>
+
+    <div id="page-kasir" class="page active">
+        <div class="product-grid" id="gridKatalog"></div>
+        <div class="floating-cart" id="floatingCart">
+            <div class="cart-header" onclick="toggleCart()">
+                <div>🛒 <b><span id="cartCount">0</span> Item</b></div>
+                <div id="textTotal" style="font-weight: 600; font-size: 1.1rem; color: #2980b9;">Rp 0</div>
+                <div id="cartArrow">▲</div>
+            </div>
+            <div class="cart-details" id="cartDetails">
+                <div id="cartList"></div>
+                <div style="margin-top: 15px;">
+                    <input type="text" id="inputBayar" placeholder="Nominal Bayar (Rp)" oninput="formatRupiahInput(this); hitungKembalian()">
+                    <div style="display:flex; justify-content:space-between; font-size: 0.9rem; margin-top: 10px; padding: 0 5px;">
+                        <span>Kembali:</span> <span id="textKembali" style="color: var(--accent-color); font-weight: bold;">Rp 0</span>
+                    </div>
+                </div>
+            </div>
+            <button id="btnProses" onclick="prosesTransaksi()" class="btn-bayar">SELESAIKAN PENJUALAN</button>
+        </div>
+    </div>
+
+    <div id="page-stok" class="page">
+        <div class="card">
+            <h2>Input Stok Barang</h2>
+            <div class="grid-inputs">
+                <input type="text" id="itemName" placeholder="Nama Peci">
+                <input type="number" id="itemSize" placeholder="No">
+                <input type="number" id="itemQty" placeholder="Stok">
+                <input type="text" id="itemPrice" placeholder="Harga Jual" oninput="formatRupiahInput(this)">
+            </div>
+            <div onclick="document.getElementById('fileInput').click()" style="width:100%; height:120px; border:2px dashed var(--glass-border); border-radius:15px; display:flex; align-items:center; justify-content:center; margin-bottom:15px; background: rgba(255,255,255,0.2); cursor: pointer;">
+                <img id="prevImg" style="display:none; max-height: 100%;">
+                <span id="placeholderText">📸 Tambah Foto</span>
+            </div>
+            <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="previewImage(this)">
+            <button id="btnSaveStok" onclick="addItem()" class="btn-bayar" style="background: var(--primary-color); margin-top: 0;">SIMPAN KE CLOUD</button>
+        </div>
+        <div class="card">
+            <h2>Daftar Persediaan</h2>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead><tr><th>Nama</th><th>No</th><th>Stok</th><th>Harga</th><th>Aksi</th></tr></thead>
+                    <tbody id="inventoryTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-laporan" class="page">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+            <div class="card" style="text-align: center; margin-bottom:0;"><p style="font-size:0.7rem;">Omzet Total</p><h3 id="totalSales" style="color: #2980b9;">Rp 0</h3></div>
+            <div class="card" style="text-align: center; margin-bottom:0;"><p style="font-size:0.7rem;">Transaksi</p><h3 id="itemsSold">0</h3></div>
+        </div>
+        <div class="card">
+            <h2>Riwayat Penjualan</h2>
+            <div style="overflow-x: auto;">
+                <table id="salesTable"></table>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-about" class="page">
+        <div class="card" style="text-align: center;">
+            <div style="font-size: 50px;">👤</div>
+            <h2 style="border:none">Bang Joel</h2>
+            <p style="font-size: 0.8rem; color: #7f8c8d; margin-bottom: 15px;">Developer & Business Owner</p>
+            <div style="text-align: left; font-size: 0.9rem; padding: 10px;">
+                <p>Aplikasi <b>Restika Songkok</b> dirancang untuk kemudahan transaksi harian dengan interface yang bersih dan modern.</p>
+            </div>
+            <button onclick="window.open('https://wa.me/6283874863585', '_blank')" style="background: #25d366; color: white; padding: 12px; border-radius: 12px; width: 100%; border: none; margin-top: 20px; font-weight: 600;">💬 HUBUNGI VIA WHATSAPP</button>
+        </div>
+    </div>
+</div>
+
+<div class="bottom-nav">
+    <div class="nav-tab active" onclick="switchTab('kasir')">🛒<br>Kasir</div>
+    <div class="nav-tab" onclick="switchTab('stok')">📦<br>Stok</div>
+    <div class="nav-tab" onclick="switchTab('laporan')">📊<br>Laporan</div>
+    <div class="nav-tab" onclick="switchTab('about')">ℹ️<br>About</div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyAN9RFMfVVDwh1SL-mmKNQ3Jzr01Jyr7yg",
+        authDomain: "toko1-719bf.firebaseapp.com",
+        projectId: "toko1-719bf",
+        storageBucket: "toko1-719bf.firebasestorage.app",
+        messagingSenderId: "809955631882",
+        appId: "1:809955631882:web:e48db38473a32e784490f3"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    let cart = [], grandTotal = 0, base64String = "";
+
+    function formatRupiah(angka) { return "Rp " + angka.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+    function formatRupiahInput(element) {
+        let value = element.value.replace(/[^,\d]/g, "");
+        if (value) { element.value = parseInt(value).toLocaleString('id-ID'); }
+    }
+    function parseRawValue(val) { return typeof val === 'number' ? val : parseInt(val.replace(/\./g, '')) || 0; }
+
+    function switchTab(id) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        document.getElementById('page-'+id).classList.add('active');
+        event.currentTarget.classList.add('active');
+        document.getElementById('floatingCart').style.display = (id === 'kasir') ? 'block' : 'none';
+    }
+
+    function toggleCart() {
+        const details = document.getElementById('cartDetails');
+        const arrow = document.getElementById('cartArrow');
+        details.classList.toggle('open');
+        arrow.innerText = details.classList.contains('open') ? "▼" : "▲";
+    }
+
+    function previewImage(input) {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            base64String = reader.result;
+            document.getElementById('prevImg').src = base64String;
+            document.getElementById('prevImg').style.display = 'block';
+            document.getElementById('placeholderText').style.display = 'none';
+        }
+        if (input.files[0]) reader.readAsDataURL(input.files[0]);
+    }
+
+    // PERBAIKAN: RESET SEMUA FIELD SETELAH INPUT
+    async function addItem() {
+        const btn = document.getElementById('btnSaveStok');
+        const name = document.getElementById('itemName').value;
+        const size = document.getElementById('itemSize').value;
+        const qty = parseInt(document.getElementById('itemQty').value);
+        const price = parseRawValue(document.getElementById('itemPrice').value);
+        
+        if (!name || !price || !base64String) return Swal.fire('Oops', 'Lengkapi data dan foto!', 'warning');
+        
+        btn.disabled = true;
+        btn.innerHTML = "Menyimpan...";
+        
+        try {
+            await db.collection('inventory').add({ 
+                name, size, qty, price, 
+                img: base64String, 
+                createdAt: firebase.firestore.FieldValue.serverTimestamp() 
+            });
+            
+            Swal.fire({ title: 'Tersimpan!', icon: 'success', timer: 1500, showConfirmButton: false });
+            
+            // RESET SEMUA FIELD
+            document.getElementById('itemName').value = '';
+            document.getElementById('itemSize').value = '';
+            document.getElementById('itemQty').value = '';
+            document.getElementById('itemPrice').value = '';
+            document.getElementById('prevImg').style.display = 'none';
+            document.getElementById('prevImg').src = '';
+            document.getElementById('placeholderText').style.display = 'block';
+            document.getElementById('fileInput').value = ''; // Reset input file
+            base64String = "";
+            
+        } catch (e) { 
+            Swal.fire('Error', e.message, 'error'); 
+        }
+        btn.disabled = false;
+        btn.innerHTML = "SIMPAN KE CLOUD";
+    }
+
+    async function editItem(id, n, s, q, p) {
+        const { value: form } = await Swal.fire({
+            title: 'Edit Produk',
+            html: `<input id="e-n" class="swal2-input" value="${n}"><input id="e-s" class="swal2-input" type="number" value="${s}"><input id="e-q" class="swal2-input" type="number" value="${q}"><input id="e-p" class="swal2-input" value="${p.toLocaleString('id-ID')}">`,
+            showCancelButton: true,
+            preConfirm: () => ({ name: document.getElementById('e-n').value, size: document.getElementById('e-s').value, qty: parseInt(document.getElementById('e-q').value), price: parseRawValue(document.getElementById('e-p').value) })
+        });
+        if (form) {
+            try { await db.collection('inventory').doc(id).update(form); Swal.fire('Update!', '', 'success'); } catch(e) { Swal.fire('Gagal', e.message, 'error'); }
+        }
+    }
+
+    function addToCart(id, name, price, size) {
+        cart.push({id, name, price, size}); renderCart();
+    }
+
+    function renderCart() {
+        const list = document.getElementById('cartList'); list.innerHTML = ''; grandTotal = 0;
+        cart.forEach((item, index) => {
+            grandTotal += item.price;
+            list.innerHTML += `<div class="cart-row"><span>${item.name}</span><span>${formatRupiah(item.price)} <b onclick="cart.splice(${index},1);renderCart()" style="color:#e74c3c; cursor:pointer; margin-left:8px;">X</b></span></div>`;
+        });
+        document.getElementById('textTotal').innerText = formatRupiah(grandTotal);
+        document.getElementById('cartCount').innerText = cart.length;
+        hitungKembalian();
+    }
+
+    function hitungKembalian() {
+        const bayar = parseRawValue(document.getElementById('inputBayar').value);
+        const kembali = bayar - grandTotal;
+        document.getElementById('textKembali').innerText = formatRupiah(kembali > 0 ? kembali : 0);
+    }
+
+    async function prosesTransaksi() {
+        if(cart.length === 0) return Swal.fire('Kosong', 'Pilih produk dulu!', 'warning');
+        const bayar = parseRawValue(document.getElementById('inputBayar').value);
+        if(bayar < grandTotal) return Swal.fire('Uang Kurang', 'Cek nominal bayar.', 'error');
+
+        const btn = document.getElementById('btnProses');
+        btn.disabled = true;
+        const batch = db.batch();
+        const saleRef = db.collection('sales').doc();
+        
+        batch.set(saleRef, {
+            total: grandTotal,
+            date: new Date().toLocaleString('id-ID'),
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        cart.forEach(item => {
+            const ref = db.collection('inventory').doc(item.id);
+            batch.update(ref, { qty: firebase.firestore.FieldValue.increment(-1) });
+        });
+
+        try {
+            await batch.commit();
+            Swal.fire({ title: 'Lunas!', icon: 'success', timer: 1000, showConfirmButton: false });
+            cart = []; renderCart(); 
+            document.getElementById('inputBayar').value = '';
+            document.getElementById('cartDetails').classList.remove('open');
+        } catch (e) { Swal.fire('Gagal!', e.message, 'error'); }
+        btn.disabled = false;
+    }
+
+    db.collection('inventory').onSnapshot(snap => {
+        const grid = document.getElementById('gridKatalog');
+        const table = document.getElementById('inventoryTable');
+        grid.innerHTML = ''; table.innerHTML = '';
+        snap.forEach(doc => {
+            const item = doc.data(); const id = doc.id;
+            if(item.qty > 0) {
+                grid.innerHTML += `<div class="product-item" onclick="addToCart('${id}', '${item.name}', ${item.price}, '${item.size}')">
+                    <img src="${item.img}"><h4>${item.name}</h4><p>${formatRupiah(item.price)}</p><small>No.${item.size} | Stok:${item.qty}</small></div>`;
+            }
+            table.innerHTML += `<tr><td>${item.name}</td><td>${item.size}</td><td>${item.qty}</td><td>${formatRupiah(item.price)}</td><td>
+                <button onclick="editItem('${id}','${item.name}','${item.size}',${item.qty},${item.price})" class="btn-edit">Edit</button>
+                <button onclick="confirmDel('${id}')" class="btn-del">X</button></td></tr>`;
+        });
+    });
+
+    function confirmDel(id) {
+        Swal.fire({ title: 'Hapus?', icon: 'warning', showCancelButton: true }).then(res => { if(res.isConfirmed) db.collection('inventory').doc(id).delete(); });
+    }
+
+    db.collection('sales').orderBy('timestamp', 'desc').onSnapshot(snap => {
+        let rev = 0, count = 0; const table = document.getElementById('salesTable');
+        table.innerHTML = '<thead><tr><th>Waktu</th><th>Total</th></tr></thead>';
+        snap.forEach(doc => {
+            const s = doc.data(); rev += s.total; count++;
+            table.innerHTML += `<tr><td>${s.date}</td><td>${formatRupiah(s.total)}</td></tr>`;
+        });
+        document.getElementById('totalSales').innerText = formatRupiah(rev);
+        document.getElementById('itemsSold').innerText = count;
+    });
+</script>
+</body>
+</html>
